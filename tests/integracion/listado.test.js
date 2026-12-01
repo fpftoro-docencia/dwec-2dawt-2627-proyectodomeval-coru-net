@@ -273,4 +273,55 @@ describe('Integración en Happy-DOM: Página de Listado (listado.html)', () => {
     expect(campoBusqueda.value).toBe('');
     expect(document.querySelectorAll('.fila-socio')).toHaveLength(2);
   });
+
+  it('abre el Carnet Digital del socio en <dialog> nativo y permite imprimirlo y cerrarlo', () => {
+    iniciarSesion({ usuario: usuarioActivo, rol: 'administrador' });
+    crearSocio(usuarioActivo, {
+      nombre: 'Álvaro Valero Serrano',
+      dni: '12345678Z',
+      fechaNacimiento: '1991-04-15',
+      categoria: 'Élite',
+      cuota: 45,
+      federado: true,
+      licencia: 'ESP-ELI-2026-01',
+      bicicletas: [{ marca: 'Specialized', modelo: 'S-Works Epic 8', disciplina: 'Montaña (MTB)' }],
+    });
+
+    const navegacionFalsa = {
+      replace: vi.fn(),
+      pathname: '/listado.html',
+      search: '',
+      hash: '',
+    };
+
+    const printOriginal = window.print;
+    const espiaPrint = vi.fn();
+    window.print = espiaPrint;
+
+    inicializarPaginaListado(navegacionFalsa);
+
+    const botonCarnet = document.querySelector('.boton-carnet');
+    const dialogoCarnet = document.getElementById('dialogo-carnet-socio');
+
+    botonCarnet.click();
+    expect(dialogoCarnet.hasAttribute('open')).toBe(true);
+    expect(document.getElementById('titulo-dialogo-carnet').textContent).toBe(
+      'Álvaro Valero Serrano',
+    );
+    expect(document.getElementById('carnet-codigo-licencia').textContent).toContain(
+      'ESP-ELI-2026-01',
+    );
+    expect(document.getElementById('carnet-cuota').textContent).toContain('540,00');
+    expect(document.getElementById('carnet-lista-bicis').textContent).toContain(
+      'Specialized S-Works Epic 8',
+    );
+
+    document.getElementById('boton-imprimir-carnet').click();
+    expect(espiaPrint).toHaveBeenCalledTimes(1);
+
+    document.getElementById('boton-cerrar-carnet').click();
+    expect(dialogoCarnet.hasAttribute('open')).toBe(false);
+
+    window.print = printOriginal;
+  });
 });

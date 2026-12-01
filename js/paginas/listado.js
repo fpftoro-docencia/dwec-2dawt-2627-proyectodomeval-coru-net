@@ -295,6 +295,25 @@ export function inicializarPaginaListado(navegacion = window.location) {
   const botonCancelarBorrado = document.getElementById('boton-cancelar-borrado');
   const botonConfirmarBorrado = document.getElementById('boton-confirmar-borrado');
 
+  // Elementos del diálogo de Carnet Digital del Socio (RA4 / RA6)
+  const dialogoCarnet = /** @type {HTMLDialogElement | null} */ (
+    document.getElementById('dialogo-carnet-socio')
+  );
+  const carnetBadgeCategoria = document.getElementById('carnet-badge-categoria');
+  const carnetFoto = /** @type {HTMLImageElement | null} */ (
+    document.getElementById('carnet-foto')
+  );
+  const carnetIniciales = document.getElementById('carnet-iniciales');
+  const carnetTitulo = document.getElementById('titulo-dialogo-carnet');
+  const carnetDniEdad = document.getElementById('carnet-dni-edad');
+  const carnetEstadoFederado = document.getElementById('carnet-estado-federado');
+  const carnetCodigoLicencia = document.getElementById('carnet-codigo-licencia');
+  const carnetCuota = document.getElementById('carnet-cuota');
+  const carnetFechaNac = document.getElementById('carnet-fecha-nac');
+  const carnetListaBicis = document.getElementById('carnet-lista-bicis');
+  const botonImprimirCarnet = document.getElementById('boton-imprimir-carnet');
+  const botonCerrarCarnet = document.getElementById('boton-cerrar-carnet');
+
   // Elementos de la sección de Quedadas y Rutas con Mapa
   const formularioQuedada = /** @type {HTMLFormElement | null} */ (
     document.getElementById('formulario-quedada')
@@ -360,6 +379,88 @@ export function inicializarPaginaListado(navegacion = window.location) {
   }
 
   /**
+   * Rellena con DOM puro (`textContent`, `createElement`) y abre el `<dialog>` del Carnet Digital.
+   * @param {SocioCiclista} socioModelo Instancia de la clase `SocioCiclista`.
+   */
+  function abrirCarnetDigital(socioModelo) {
+    if (!dialogoCarnet) {
+      return;
+    }
+
+    if (carnetBadgeCategoria) {
+      carnetBadgeCategoria.textContent = socioModelo.categoria;
+    }
+    if (carnetFoto && carnetIniciales) {
+      if (socioModelo.fotoPerfil) {
+        carnetFoto.src = socioModelo.fotoPerfil;
+        carnetFoto.hidden = false;
+        carnetIniciales.hidden = true;
+      } else {
+        carnetFoto.removeAttribute('src');
+        carnetFoto.hidden = true;
+        carnetIniciales.hidden = false;
+        carnetIniciales.textContent = socioModelo.iniciales;
+      }
+    }
+    if (carnetTitulo) {
+      carnetTitulo.textContent = socioModelo.nombre;
+    }
+    if (carnetDniEdad) {
+      const edad = socioModelo.calcularEdad();
+      carnetDniEdad.textContent =
+        edad !== null ? `DNI: ${socioModelo.dni} · ${edad} años` : `DNI: ${socioModelo.dni}`;
+    }
+    if (carnetEstadoFederado) {
+      carnetEstadoFederado.className = socioModelo.federado
+        ? 'badge bg-success'
+        : 'badge bg-secondary';
+      carnetEstadoFederado.textContent = socioModelo.federado ? 'Federado' : 'No federado';
+    }
+    if (carnetCodigoLicencia) {
+      carnetCodigoLicencia.textContent =
+        socioModelo.federado && socioModelo.licencia
+          ? `Licencia: ${socioModelo.licencia}`
+          : 'Sin licencia federativa activa';
+    }
+    if (carnetCuota) {
+      carnetCuota.textContent = `${formatearEuros(socioModelo.cuota)}/mes (${formatearEuros(socioModelo.cuotaAnual)}/año)`;
+    }
+    if (carnetFechaNac) {
+      carnetFechaNac.textContent = formatearFechaCorta(socioModelo.fechaNacimiento);
+    }
+    if (carnetListaBicis) {
+      carnetListaBicis.replaceChildren();
+      if (socioModelo.bicicletas.length === 0) {
+        const vacio = document.createElement('p');
+        vacio.className = 'small text-muted mb-0';
+        vacio.textContent = 'Este socio no tiene bicicletas registradas actualmente.';
+        carnetListaBicis.append(vacio);
+      } else {
+        for (const bici of socioModelo.bicicletas) {
+          const item = document.createElement('div');
+          item.className = 'd-flex align-items-center gap-2 p-2 bg-light rounded border';
+
+          if (bici.foto) {
+            const img = document.createElement('img');
+            img.src = bici.foto;
+            img.alt = bici.descripcionCompleta;
+            img.className = 'miniatura-bici-fila';
+            item.append(img);
+          }
+
+          const texto = document.createElement('span');
+          texto.className = 'small fw-semibold text-dark';
+          texto.textContent = `${bici.descripcionCompleta} · ${bici.disciplina}`;
+          item.append(texto);
+          carnetListaBicis.append(item);
+        }
+      }
+    }
+
+    abrirDialogoModal(dialogoCarnet);
+  }
+
+  /**
    * Construye una fila a partir del `<template>` usando `textContent` e imágenes de perfil/bicicleta.
    * @param {Object} socio
    * @returns {DocumentFragment | null}
@@ -387,6 +488,9 @@ export function inicializarPaginaListado(navegacion = window.location) {
     const celdaCuota = clon.querySelector('.celda-cuota');
     const galeriaFotosBicis = clon.querySelector('.galeria-fotos-bicis');
     const celdaBicicletas = clon.querySelector('.celda-bicicletas');
+    const botonCarnet = /** @type {HTMLButtonElement | null} */ (
+      clon.querySelector('.boton-carnet')
+    );
     const enlaceEditar = /** @type {HTMLAnchorElement | null} */ (
       clon.querySelector('.enlace-editar')
     );
@@ -448,6 +552,12 @@ export function inicializarPaginaListado(navegacion = window.location) {
     if (celdaBicicletas) {
       celdaBicicletas.textContent =
         socioModelo.resumenBicicletas || formatearResumenBicicletas(socio.bicicletas);
+    }
+    if (botonCarnet) {
+      botonCarnet.setAttribute('aria-label', `Ver carnet de ${socioModelo.nombre}`);
+      botonCarnet.addEventListener('click', () => {
+        abrirCarnetDigital(socioModelo);
+      });
     }
     if (enlaceEditar) {
       enlaceEditar.href = `ficha.html?id=${encodeURIComponent(socio.id)}`;
@@ -872,6 +982,29 @@ export function inicializarPaginaListado(navegacion = window.location) {
     botonCancelarBorrado.addEventListener('click', () => {
       socioPendienteBorrado = null;
       cerrarDialogoModal(dialogoBorrado);
+    });
+  }
+
+  // Acciones del diálogo del Carnet Digital del Socio
+  if (botonCerrarCarnet) {
+    botonCerrarCarnet.addEventListener('click', () => {
+      cerrarDialogoModal(dialogoCarnet);
+    });
+  }
+
+  if (botonImprimirCarnet) {
+    botonImprimirCarnet.addEventListener('click', () => {
+      if (typeof window.print === 'function') {
+        window.print();
+      }
+    });
+  }
+
+  if (dialogoCarnet) {
+    dialogoCarnet.addEventListener('click', (evento) => {
+      if (evento.target === dialogoCarnet) {
+        cerrarDialogoModal(dialogoCarnet);
+      }
     });
   }
 
