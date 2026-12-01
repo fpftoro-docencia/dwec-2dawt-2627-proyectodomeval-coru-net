@@ -148,6 +148,74 @@
                 </p>
               </div>
             </div>
+
+            <!-- Filtros rápidos por chips y Copia de Seguridad JSON (RA3 / RA4 / RA5) -->
+            <div
+              class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top"
+            >
+              <div
+                id="filtros-rapidos-socios"
+                class="d-flex flex-wrap gap-2"
+                role="group"
+                aria-label="Filtros rápidos de socios"
+              >
+                <button
+                  type="button"
+                  class="btn btn-dark btn-sm fw-bold rounded-pill px-3 boton-filtro-rapido"
+                  data-filtro="todos"
+                  aria-pressed="true"
+                >
+                  Todos
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-dark btn-sm fw-bold rounded-pill px-3 boton-filtro-rapido"
+                  data-filtro="federados"
+                  aria-pressed="false"
+                >
+                  Federados
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-dark btn-sm fw-bold rounded-pill px-3 boton-filtro-rapido"
+                  data-filtro="no-federados"
+                  aria-pressed="false"
+                >
+                  No federados
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-dark btn-sm fw-bold rounded-pill px-3 boton-filtro-rapido"
+                  data-filtro="con-bicis"
+                  aria-pressed="false"
+                >
+                  Con bicicletas
+                </button>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  id="boton-exportar-json"
+                  class="btn btn-outline-secondary btn-sm fw-bold"
+                >
+                  ⬇️ Exportar JSON
+                </button>
+                <button
+                  type="button"
+                  id="boton-importar-json"
+                  class="btn btn-outline-secondary btn-sm fw-bold"
+                >
+                  ⬆️ Importar JSON
+                </button>
+                <input
+                  type="file"
+                  id="input-importar-json"
+                  accept="application/json,.json"
+                  hidden
+                />
+              </div>
+            </div>
           </div>
         </section>
 

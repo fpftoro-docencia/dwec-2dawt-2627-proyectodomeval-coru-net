@@ -30,6 +30,9 @@ import {
   SocioCiclista,
   ordenarSocios,
   calcularEstadisticasClub,
+  aplicarFiltroRapido,
+  serializarCopiaClub,
+  analizarCopiaClub,
   formatearEuros,
   formatearFechaCorta,
 } from '../logica/modelos.js';
@@ -250,6 +253,7 @@ function obtenerIniciales(nombre) {
  * @listens HTMLSelectElement#change
  * @listens HTMLButtonElement#click
  * @listens Window#popstate
+ * @listens Window#storage
  */
 export function inicializarPaginaListado(navegacion = window.location) {
   const sesion = protegerPaginaPrivada(navegacion);
@@ -276,6 +280,12 @@ export function inicializarPaginaListado(navegacion = window.location) {
   );
   const campoOrdenSocios = /** @type {HTMLSelectElement | null} */ (
     document.getElementById('campo-orden-socios')
+  );
+  const grupoFiltrosRapidos = document.getElementById('filtros-rapidos-socios');
+  const botonExportarJson = document.getElementById('boton-exportar-json');
+  const botonImportarJson = document.getElementById('boton-importar-json');
+  const inputImportarJson = /** @type {HTMLInputElement | null} */ (
+    document.getElementById('input-importar-json')
   );
   const contadorResultados = document.getElementById('contador-resultados');
   const navPaginacion = document.getElementById('navegacion-paginacion');
@@ -357,6 +367,7 @@ export function inicializarPaginaListado(navegacion = window.location) {
   let paginaSolicitada = leerPaginaUrl(navegacion);
   let terminoBusqueda = '';
   let criterioOrden = 'recientes';
+  let filtroRapidoActivo = 'todos';
   /** @type {number | null} */
   let temporizadorDebounce = null;
   /** @type {Object | null} */
@@ -848,7 +859,8 @@ export function inicializarPaginaListado(navegacion = window.location) {
    */
   function renderizarListado(actualizarUrl = true) {
     const todosLosSocios = leerSociosDisponibles();
-    const sociosFiltrados = filtrarSocios(todosLosSocios, terminoBusqueda);
+    const sociosPorChip = aplicarFiltroRapido(todosLosSocios, filtroRapidoActivo);
+    const sociosFiltrados = filtrarSocios(sociosPorChip, terminoBusqueda);
     const sociosOrdenados = ordenarSocios(sociosFiltrados, criterioOrden);
     const estadoPag = paginar(sociosOrdenados, paginaSolicitada, ELEMENTOS_POR_PAGINA_DEFECTO);
 
@@ -859,7 +871,7 @@ export function inicializarPaginaListado(navegacion = window.location) {
     }
 
     if (contadorResultados) {
-      if (terminoBusqueda.trim() !== '') {
+      if (terminoBusqueda.trim() !== '' || filtroRapidoActivo !== 'todos') {
         contadorResultados.textContent = `${sociosFiltrados.length} de ${todosLosSocios.length} socios coinciden con la búsqueda`;
       } else {
         const plural = todosLosSocios.length === 1 ? 'socio registrado' : 'socios registrados';
@@ -976,6 +988,105 @@ export function inicializarPaginaListado(navegacion = window.location) {
     paginaSolicitada = leerPaginaUrl(navegacion);
     renderizarListado(false);
   });
+
+  // Sincronización en tiempo real entre pestañas abiertas (evento `storage` - RA5)
+  window.addEventListener('storage', (evento) => {
+    const clave = String(evento.key || '');
+    if (clave.startsWith('socios_') || clave === 'club_rutas_quedadas' || clave === '') {
+      renderizarListado(false);
+    }
+  });
+
+  // Delegación de eventos en los chips de filtro rápido (RA5)
+  if (grupoFiltrosRapidos) {
+    grupoFiltrosRapidos.addEventListener('click', (evento) => {
+      const objetivo = /** @type {HTMLElement | null} */ (evento.target);
+      const boton = /** @type {HTMLButtonElement | null} */ (
+        objetivo?.closest('.boton-filtro-rapido') || null
+      );
+      if (!boton) {
+        return;
+      }
+      filtroRapidoActivo = boton.dataset.filtro || 'todos';
+      const botones = grupoFiltrosRapidos.querySelectorAll('.boton-filtro-rapido');
+      for (const b of botones) {
+        const activo = b === boton;
+        b.classList.toggle('btn-dark', activo);
+        b.classList.toggle('btn-outline-dark', !activo);
+        b.setAttribute('aria-pressed', String(activo));
+      }
+      paginaSolicitada = 1;
+      renderizarListado(true);
+    });
+  }
+
+  // Exportar copia de seguridad en JSON usando Blob + URL.createObjectURL (RA3 / RA4)
+  if (botonExportarJson) {
+    botonExportarJson.addEventListener('click', () => {
+      const jsonTexto = serializarCopiaClub(leerSociosDisponibles(), obtenerRutasQuedadas());
+      const blob = new Blob([jsonTexto], { type: 'application/json;charset=utf-8' });
+      const urlTemporal = URL.createObjectURL(blob);
+      const enlaceDescarga = document.createElement('a');
+      enlaceDescarga.href = urlTemporal;
+      enlaceDescarga.download = `pedal-y-cadencia-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(enlaceDescarga);
+      enlaceDescarga.click();
+      enlaceDescarga.remove();
+      URL.revokeObjectURL(urlTemporal);
+      emitirAviso(
+        document.body,
+        'Copia de seguridad del club exportada correctamente en formato JSON.',
+        'exito',
+      );
+    });
+  }
+
+  // Importar copia de seguridad JSON usando FileReader (RA3 / RA4)
+  if (botonImportarJson && inputImportarJson) {
+    botonImportarJson.addEventListener('click', () => {
+      inputImportarJson.click();
+    });
+
+    inputImportarJson.addEventListener('change', () => {
+      const archivo = inputImportarJson.files?.[0];
+      if (!archivo || typeof FileReader === 'undefined') {
+        return;
+      }
+      const lector = new FileReader();
+      lector.addEventListener('load', () => {
+        try {
+          const { socios } = analizarCopiaClub(String(lector.result || ''));
+          let importados = 0;
+          for (const socio of socios) {
+            try {
+              crearSocio(sesion.usuario, socio);
+              importados += 1;
+            } catch {
+              // Ignorar duplicados de DNI ya presentes
+            }
+          }
+          paginaSolicitada = 1;
+          renderizarListado(true);
+          emitirAviso(
+            document.body,
+            importados > 0
+              ? `Importación completada: se han incorporado ${importados} socio(s) nuevos.`
+              : 'Los socios del archivo JSON ya existían en tu listado.',
+            'exito',
+          );
+        } catch (error) {
+          emitirAviso(
+            document.body,
+            error instanceof Error ? error.message : 'Error al importar el archivo JSON.',
+            'error',
+          );
+        } finally {
+          inputImportarJson.value = '';
+        }
+      });
+      lector.readAsText(archivo);
+    });
+  }
 
   // Acciones del diálogo de confirmación de borrado
   if (botonCancelarBorrado) {

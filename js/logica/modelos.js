@@ -305,3 +305,75 @@ export function calcularEstadisticasClub(socios, rutas = []) {
     totalKilometrosRutas: Math.round(totalKilometrosRutas * 10) / 10,
   };
 }
+
+/**
+ * Filtra una colección de socios por categoría rápida (`todos`, `federados`, `no-federados`, `con-bicis`).
+ * @param {Array<Object>} socios Lista de socios.
+ * @param {string} [filtro='todos'] Filtro activo.
+ * @returns {Array<Object>}
+ * @example
+ * aplicarFiltroRapido([{ federado: true }, { federado: false }], 'federados');
+ */
+export function aplicarFiltroRapido(socios, filtro = 'todos') {
+  if (!Array.isArray(socios)) {
+    return [];
+  }
+  switch (filtro) {
+    case 'federados':
+      return socios.filter((s) => Boolean(s?.federado));
+    case 'no-federados':
+      return socios.filter((s) => !s?.federado);
+    case 'con-bicis':
+      return socios.filter((s) => Array.isArray(s?.bicicletas) && s.bicicletas.length > 0);
+    default:
+      return [...socios];
+  }
+}
+
+/**
+ * Serializa los socios (usando `SocioCiclista#toJSON`) y quedadas a JSON legible para copia de seguridad (RA3/RA4).
+ * @param {Array<Object>} socios Lista de socios a exportar.
+ * @param {Array<Object>} [rutas=[]] Lista de quedadas a exportar.
+ * @returns {string} Cadena JSON formateada.
+ */
+export function serializarCopiaClub(socios, rutas = []) {
+  const payload = {
+    club: 'Club Ciclista Pedal & Cadencia',
+    version: '1.0',
+    exportadoEn: new Date().toISOString(),
+    socios: Array.isArray(socios) ? socios.map((s) => new SocioCiclista(s).toJSON()) : [],
+    rutas: Array.isArray(rutas) ? rutas : [],
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Analiza y valida una cadena JSON de copia de seguridad importada por el usuario.
+ * @param {string} contenidoJson Texto JSON leído con `FileReader`.
+ * @returns {Object} Objeto con `{ socios, rutas }` listos para importar.
+ */
+export function analizarCopiaClub(contenidoJson) {
+  let datos;
+  try {
+    datos = JSON.parse(String(contenidoJson || ''));
+  } catch {
+    throw new Error('El archivo seleccionado no contiene un JSON válido.');
+  }
+
+  if (!datos || typeof datos !== 'object') {
+    throw new Error('La copia de seguridad no tiene una estructura válida.');
+  }
+
+  const socios = Array.isArray(datos.socios)
+    ? datos.socios.filter((s) => s && typeof s === 'object' && s.nombre && s.dni)
+    : [];
+  const rutas = Array.isArray(datos.rutas)
+    ? datos.rutas.filter((r) => r && typeof r === 'object' && r.titulo)
+    : [];
+
+  if (socios.length === 0 && rutas.length === 0) {
+    throw new Error('El archivo JSON no contiene socios ni quedadas importables.');
+  }
+
+  return { socios, rutas };
+}
