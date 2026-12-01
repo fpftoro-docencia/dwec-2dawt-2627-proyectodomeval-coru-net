@@ -26,6 +26,13 @@ import {
   alternarInscripcionRuta,
   eliminarRutaQuedada,
 } from '../datos/rutas.js';
+import {
+  SocioCiclista,
+  ordenarSocios,
+  calcularEstadisticasClub,
+  formatearEuros,
+  formatearFechaCorta,
+} from '../logica/modelos.js';
 import { paginar, ELEMENTOS_POR_PAGINA_DEFECTO } from '../logica/paginacion.js';
 import {
   leerPaginaUrl,
@@ -239,7 +246,10 @@ function obtenerIniciales(nombre) {
  * @param {Location} [navegacion=window.location]
  * @fires CustomEvent#aviso
  * @listens HTMLInputElement#input
+ * @listens HTMLInputElement#keydown
+ * @listens HTMLSelectElement#change
  * @listens HTMLButtonElement#click
+ * @listens Window#popstate
  */
 export function inicializarPaginaListado(navegacion = window.location) {
   const sesion = protegerPaginaPrivada(navegacion);
@@ -264,8 +274,19 @@ export function inicializarPaginaListado(navegacion = window.location) {
   const campoBusqueda = /** @type {HTMLInputElement | null} */ (
     document.getElementById('campo-busqueda')
   );
+  const campoOrdenSocios = /** @type {HTMLSelectElement | null} */ (
+    document.getElementById('campo-orden-socios')
+  );
   const contadorResultados = document.getElementById('contador-resultados');
   const navPaginacion = document.getElementById('navegacion-paginacion');
+
+  // Panel de estadísticas del club (RA3 / RA4)
+  const statFederados = document.getElementById('stat-federados');
+  const statRecaudacion = document.getElementById('stat-recaudacion');
+  const statRecaudacionAnual = document.getElementById('stat-recaudacion-anual');
+  const statBicicletas = document.getElementById('stat-bicicletas');
+  const statCategorias = document.getElementById('stat-categorias');
+  const statRutasKm = document.getElementById('stat-rutas-km');
 
   const dialogoBorrado = /** @type {HTMLDialogElement | null} */ (
     document.getElementById('dialogo-confirmar-borrado')
@@ -316,6 +337,7 @@ export function inicializarPaginaListado(navegacion = window.location) {
 
   let paginaSolicitada = leerPaginaUrl(navegacion);
   let terminoBusqueda = '';
+  let criterioOrden = 'recientes';
   /** @type {number | null} */
   let temporizadorDebounce = null;
   /** @type {Object | null} */
@@ -372,52 +394,60 @@ export function inicializarPaginaListado(navegacion = window.location) {
       clon.querySelector('.boton-borrar')
     );
 
-    if (socio.fotoPerfil && fotoSocio && avatarIniciales) {
-      fotoSocio.src = socio.fotoPerfil;
+    const socioModelo = new SocioCiclista(socio);
+
+    if (socioModelo.fotoPerfil && fotoSocio && avatarIniciales) {
+      fotoSocio.src = socioModelo.fotoPerfil;
       fotoSocio.hidden = false;
       avatarIniciales.hidden = true;
     } else if (avatarIniciales) {
-      avatarIniciales.textContent = obtenerIniciales(socio.nombre);
+      avatarIniciales.textContent = socioModelo.iniciales || obtenerIniciales(socio.nombre);
     }
 
     if (celdaNombre) {
-      celdaNombre.textContent = socio.nombre;
+      celdaNombre.textContent = socioModelo.nombre;
     }
     if (celdaDni) {
-      celdaDni.textContent = `DNI: ${socio.dni}`;
+      const edadSocio = socioModelo.calcularEdad();
+      celdaDni.textContent =
+        edadSocio !== null
+          ? `DNI: ${socioModelo.dni} · ${edadSocio} años`
+          : `DNI: ${socioModelo.dni}`;
     }
-    if (celdaPropietario && sesion.rol === 'administrador' && socio.propietario) {
+    if (celdaPropietario && sesion.rol === 'administrador' && socioModelo.propietario) {
       celdaPropietario.hidden = false;
-      celdaPropietario.textContent = `Cuenta: ${socio.propietario}`;
+      celdaPropietario.textContent = `Cuenta: ${socioModelo.propietario}`;
     }
     if (celdaCategoria) {
-      celdaCategoria.textContent = socio.categoria;
+      celdaCategoria.textContent = socioModelo.categoria;
     }
     if (celdaFederado) {
-      celdaFederado.textContent = socio.federado ? 'Federado' : 'No federado';
-      celdaFederado.classList.add(socio.federado ? 'bg-success' : 'bg-secondary');
+      celdaFederado.textContent = socioModelo.federado ? 'Federado' : 'No federado';
+      celdaFederado.classList.add(socioModelo.federado ? 'bg-success' : 'bg-secondary');
     }
     if (celdaLicencia) {
       celdaLicencia.textContent =
-        socio.federado && socio.licencia ? socio.licencia : 'Sin licencia';
+        socioModelo.federado && socioModelo.licencia ? socioModelo.licencia : 'Sin licencia';
     }
     if (celdaCuota) {
-      celdaCuota.textContent = `${socio.cuota} €/mes`;
+      celdaCuota.textContent = `${formatearEuros(socioModelo.cuota)}/mes`;
+      celdaCuota.title = `Suscripción anual: ${formatearEuros(socioModelo.cuotaAnual)}`;
     }
-    if (galeriaFotosBicis && Array.isArray(socio.bicicletas)) {
-      for (const bici of socio.bicicletas) {
+    if (galeriaFotosBicis && Array.isArray(socioModelo.bicicletas)) {
+      for (const bici of socioModelo.bicicletas) {
         if (bici.foto) {
           const miniatura = document.createElement('img');
           miniatura.src = bici.foto;
-          miniatura.alt = `${bici.marca} ${bici.modelo}`;
-          miniatura.title = `${bici.marca} ${bici.modelo} (${bici.disciplina})`;
+          miniatura.alt = bici.descripcionCompleta;
+          miniatura.title = `${bici.descripcionCompleta} (${bici.disciplina})`;
           miniatura.className = 'miniatura-bici-fila';
           galeriaFotosBicis.append(miniatura);
         }
       }
     }
     if (celdaBicicletas) {
-      celdaBicicletas.textContent = formatearResumenBicicletas(socio.bicicletas);
+      celdaBicicletas.textContent =
+        socioModelo.resumenBicicletas || formatearResumenBicicletas(socio.bicicletas);
     }
     if (enlaceEditar) {
       enlaceEditar.href = `ficha.html?id=${encodeURIComponent(socio.id)}`;
@@ -604,7 +634,7 @@ export function inicializarPaginaListado(navegacion = window.location) {
       if (metaEl) {
         const infoZona = ZONAS_MAPA_DISPONIBLES[ruta.zonaMapa];
         const nombreZona = infoZona ? infoZona.nombre : ruta.zonaMapa;
-        metaEl.textContent = `📍 ${nombreZona} · 📅 ${ruta.fecha} · Diseñada por ${ruta.socioNombre}`;
+        metaEl.textContent = `📍 ${nombreZona} · 📅 ${formatearFechaCorta(ruta.fecha)} · Diseñada por ${ruta.socioNombre}`;
       }
       if (desnivelEl) {
         desnivelEl.textContent = `⛰️ ${ruta.desnivel} m+`;
@@ -650,6 +680,7 @@ export function inicializarPaginaListado(navegacion = window.location) {
             eliminarRutaQuedada(ruta.id, sesion.usuario, sesion.rol);
             actualizarSelectorSociosParaRuta();
             renderizarQuedadas();
+            renderizarEstadisticasClub(leerSociosDisponibles(), obtenerRutasQuedadas());
             emitirAviso(document.body, `La quedada «${ruta.titulo}» ha sido eliminada.`, 'exito');
           } catch (error) {
             emitirAviso(
@@ -666,13 +697,50 @@ export function inicializarPaginaListado(navegacion = window.location) {
   }
 
   /**
-   * Renderiza la tabla, el contador, el estado vacío y la barra de paginación.
+   * Actualiza las tarjetas estadísticas del club usando `reduce`, `Map` e `Intl.NumberFormat`.
+   * @param {Array<Object>} todosLosSocios
+   * @param {Array<Object>} todasLasRutas
+   */
+  function renderizarEstadisticasClub(todosLosSocios, todasLasRutas) {
+    const stats = calcularEstadisticasClub(todosLosSocios, todasLasRutas);
+    if (statFederados) {
+      statFederados.textContent = `${stats.totalFederados} / ${stats.totalSocios} (${stats.porcentajeFederados} %)`;
+    }
+    if (statRecaudacion) {
+      statRecaudacion.textContent = `${formatearEuros(stats.recaudacionMensual)}/mes`;
+    }
+    if (statRecaudacionAnual) {
+      statRecaudacionAnual.textContent = `${formatearEuros(stats.recaudacionAnual)} / año`;
+    }
+    if (statBicicletas) {
+      const textoBicis = stats.totalBicicletas === 1 ? 'bici' : 'bicis';
+      statBicicletas.textContent = `${stats.totalBicicletas} ${textoBicis}`;
+    }
+    if (statCategorias) {
+      statCategorias.replaceChildren();
+      for (const [categoria, cantidad] of stats.porCategoria.entries()) {
+        const insignia = document.createElement('span');
+        insignia.className = 'badge bg-light text-dark border';
+        insignia.style.fontSize = '0.68rem';
+        insignia.textContent = `${categoria}: ${cantidad}`;
+        statCategorias.append(insignia);
+      }
+    }
+    if (statRutasKm) {
+      const pluralRutas = stats.totalRutas === 1 ? 'ruta' : 'rutas';
+      statRutasKm.textContent = `${stats.totalRutas} ${pluralRutas} · ${stats.totalKilometrosRutas} km`;
+    }
+  }
+
+  /**
+   * Renderiza la tabla, el contador, el estado vacío, las estadísticas y la barra de paginación.
    * @param {boolean} [actualizarUrl=true]
    */
   function renderizarListado(actualizarUrl = true) {
     const todosLosSocios = leerSociosDisponibles();
     const sociosFiltrados = filtrarSocios(todosLosSocios, terminoBusqueda);
-    const estadoPag = paginar(sociosFiltrados, paginaSolicitada, ELEMENTOS_POR_PAGINA_DEFECTO);
+    const sociosOrdenados = ordenarSocios(sociosFiltrados, criterioOrden);
+    const estadoPag = paginar(sociosOrdenados, paginaSolicitada, ELEMENTOS_POR_PAGINA_DEFECTO);
 
     paginaSolicitada = estadoPag.paginaActual;
 
@@ -744,9 +812,10 @@ export function inicializarPaginaListado(navegacion = window.location) {
 
     actualizarSelectorSociosParaRuta();
     renderizarQuedadas();
+    renderizarEstadisticasClub(todosLosSocios, obtenerRutasQuedadas());
   }
 
-  // Buscador con debounce que reinicia a la página 1 (Requisito 14 y 15)
+  // Buscador con debounce que reinicia a la página 1 (Requisito 14 y 15) + atajos de teclado (RA5)
   if (campoBusqueda) {
     campoBusqueda.addEventListener('input', () => {
       if (temporizadorDebounce !== null) {
@@ -758,7 +827,45 @@ export function inicializarPaginaListado(navegacion = window.location) {
         renderizarListado(true);
       }, TIEMPO_DEBOUNCE_MS);
     });
+
+    campoBusqueda.addEventListener('keydown', (evento) => {
+      if (evento.key === 'Escape' && campoBusqueda.value !== '') {
+        evento.preventDefault();
+        if (temporizadorDebounce !== null) {
+          clearTimeout(temporizadorDebounce);
+        }
+        campoBusqueda.value = '';
+        terminoBusqueda = '';
+        paginaSolicitada = 1;
+        renderizarListado(true);
+      }
+    });
   }
+
+  if (campoOrdenSocios) {
+    campoOrdenSocios.addEventListener('change', () => {
+      criterioOrden = campoOrdenSocios.value;
+      paginaSolicitada = 1;
+      renderizarListado(true);
+    });
+  }
+
+  // Atajo global `/` para enfocar el buscador y sincronización con `popstate` del navegador (RA5)
+  document.addEventListener('keydown', (evento) => {
+    const activo = document.activeElement;
+    const estaEscribiendo =
+      activo &&
+      (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.tagName === 'SELECT');
+    if (evento.key === '/' && !estaEscribiendo && campoBusqueda) {
+      evento.preventDefault();
+      campoBusqueda.focus();
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    paginaSolicitada = leerPaginaUrl(navegacion);
+    renderizarListado(false);
+  });
 
   // Acciones del diálogo de confirmación de borrado
   if (botonCancelarBorrado) {
@@ -990,6 +1097,7 @@ export function inicializarPaginaListado(navegacion = window.location) {
         }
         actualizarSelectorSociosParaRuta();
         renderizarQuedadas();
+        renderizarEstadisticasClub(leerSociosDisponibles(), obtenerRutasQuedadas());
         const msgExito = `✅ Quedada «${rutaCreada.titulo}» (${rutaCreada.kilometros} km) publicada con éxito en el club.`;
         mostrarAvisoLocalQuedada(msgExito, 'success');
         emitirAviso(formularioQuedada, msgExito, 'exito');

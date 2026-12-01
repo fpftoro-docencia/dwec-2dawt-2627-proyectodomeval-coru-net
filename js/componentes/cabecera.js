@@ -1,11 +1,30 @@
 /**
  * @fileoverview Cabecera compartida para páginas privadas (Requisito 2 y 7).
+ * Construida íntegramente con la API nativa del DOM (`createElement`, `textContent`, `replaceChildren`)
+ * sin utilizar `innerHTML` para prevenir inyección XSS (RA6).
  * Requiere en el HTML un elemento `<header class="main-header">`.
- * Cero JavaScript de Bootstrap: el menú y el cierre de sesión los controla nuestro código.
  * @module componentes/cabecera
  */
 
 import { obtenerSesion, cerrarSesion } from '../datos/sesion.js';
+
+/**
+ * Crea un enlace de navegación estilizado para la barra superior privada.
+ * @param {string} href Destino del enlace.
+ * @param {string} texto Texto visible.
+ * @param {boolean} [activo=false] Si corresponde a la página actual.
+ * @returns {HTMLAnchorElement}
+ */
+function crearEnlaceNav(href, texto, activo = false) {
+  const enlace = document.createElement('a');
+  enlace.href = href;
+  enlace.className = activo ? 'nav-link-custom active' : 'nav-link-custom';
+  enlace.textContent = texto;
+  if (activo) {
+    enlace.setAttribute('aria-current', 'page');
+  }
+  return enlace;
+}
 
 /**
  * Renderiza la cabecera privada con el menú adaptado al rol del usuario y registra el oyente de cierre de sesión.
@@ -29,51 +48,65 @@ export function inicializarCabecera(
   const rolTexto = esAdmin ? 'ADMINISTRADOR' : 'SOCIO';
   const badgeClase = esAdmin ? 'bg-danger' : 'bg-dark';
 
-  contenedorCabecera.innerHTML = `
-    <div class="container d-flex justify-content-between align-items-center py-2">
-      <a href="listado.html" class="brand-logo">
-        <span>PEDAL<span class="brand-badge">&</span>CADENCIA</span>
-      </a>
+  const contenedor = document.createElement('div');
+  contenedor.className = 'container d-flex justify-content-between align-items-center py-2';
 
-      <!-- Menú de navegación privada -->
-      <nav aria-label="Navegación privada del club" class="d-flex align-items-center gap-1">
-        <a href="listado.html" class="nav-link-custom ${paginaActiva === 'listado.html' ? 'active' : ''}">
-          Listado de Socios
-        </a>
-        <a href="listado.html#seccion-quedadas" class="nav-link-custom">
-          Quedadas y Rutas
-        </a>
-        <a href="ficha.html" class="nav-link-custom ${paginaActiva === 'ficha.html' ? 'active' : ''}">
-          Nueva Ficha
-        </a>
-        ${
-          esAdmin
-            ? `<a href="usuarios.html" class="nav-link-custom ${paginaActiva === 'usuarios.html' ? 'active' : ''}">
-                Usuarios
-              </a>`
-            : ''
-        }
-      </nav>
+  // Logotipo del club (DOM puro)
+  const enlaceMarca = document.createElement('a');
+  enlaceMarca.href = 'listado.html';
+  enlaceMarca.className = 'brand-logo';
 
-      <!-- Información del usuario y botón Cerrar sesión -->
-      <div class="d-flex align-items-center gap-3">
-        <div class="text-end d-none d-sm-block">
-          <span class="fw-bold d-block small">${nombre}</span>
-          <span class="badge ${badgeClase} rounded-pill" style="font-size: 0.65rem;">${rolTexto}</span>
-        </div>
-        <button id="boton-cerrar-sesion" type="button" class="btn btn-outline-danger btn-sm fw-bold">
-          Cerrar sesión
-        </button>
-      </div>
-    </div>
-  `;
+  const spanMarca = document.createElement('span');
+  const spanBadge = document.createElement('span');
+  spanBadge.className = 'brand-badge';
+  spanBadge.textContent = '&';
+  spanMarca.append('PEDAL', spanBadge, 'CADENCIA');
+  enlaceMarca.append(spanMarca);
 
-  // Oyente del botón cerrar sesión (Requisito 7)
-  const botonCerrar = contenedorCabecera.querySelector('#boton-cerrar-sesion');
-  if (botonCerrar) {
-    botonCerrar.addEventListener('click', () => {
-      cerrarSesion();
-      navegacion.replace('index.html');
-    });
+  // Menú de navegación privada
+  const nav = document.createElement('nav');
+  nav.setAttribute('aria-label', 'Navegación privada del club');
+  nav.className = 'd-flex align-items-center gap-1';
+
+  nav.append(
+    crearEnlaceNav('listado.html', 'Listado de Socios', paginaActiva === 'listado.html'),
+    crearEnlaceNav('listado.html#seccion-quedadas', 'Quedadas y Rutas', false),
+    crearEnlaceNav('ficha.html', 'Nueva Ficha', paginaActiva === 'ficha.html'),
+  );
+
+  if (esAdmin) {
+    nav.append(crearEnlaceNav('usuarios.html', 'Usuarios', paginaActiva === 'usuarios.html'));
   }
+
+  // Bloque de información del usuario y botón Cerrar sesión
+  const zonaUsuario = document.createElement('div');
+  zonaUsuario.className = 'd-flex align-items-center gap-3';
+
+  const cajaInfo = document.createElement('div');
+  cajaInfo.className = 'text-end d-none d-sm-block';
+
+  const spanNombre = document.createElement('span');
+  spanNombre.className = 'fw-bold d-block small';
+  spanNombre.textContent = nombre;
+
+  const spanRol = document.createElement('span');
+  spanRol.className = `badge ${badgeClase} rounded-pill`;
+  spanRol.style.fontSize = '0.65rem';
+  spanRol.textContent = rolTexto;
+
+  cajaInfo.append(spanNombre, spanRol);
+
+  const botonCerrar = document.createElement('button');
+  botonCerrar.id = 'boton-cerrar-sesion';
+  botonCerrar.type = 'button';
+  botonCerrar.className = 'btn btn-outline-danger btn-sm fw-bold';
+  botonCerrar.textContent = 'Cerrar sesión';
+  botonCerrar.addEventListener('click', () => {
+    cerrarSesion();
+    navegacion.replace('index.html');
+  });
+
+  zonaUsuario.append(cajaInfo, botonCerrar);
+  contenedor.append(enlaceMarca, nav, zonaUsuario);
+  contenedorCabecera.replaceChildren(contenedor);
 }
