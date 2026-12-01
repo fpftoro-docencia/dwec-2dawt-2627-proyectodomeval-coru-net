@@ -214,5 +214,63 @@ describe('Integración en Happy-DOM: Página de Listado (listado.html)', () => {
     formQuedada.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     expect(document.querySelectorAll('.tarjeta-quedada')).toHaveLength(3);
+    expect(document.getElementById('stat-rutas-km').textContent).toContain('3 rutas');
+  });
+
+  it('ordena el listado con el selector, calcula estadísticas y limpia la búsqueda con Escape (RA4/RA5/RA6)', () => {
+    vi.useFakeTimers();
+    iniciarSesion({ usuario: '<script>xss</script>', rol: 'administrador' });
+
+    crearSocio('<script>xss</script>', {
+      nombre: 'Zacarías Sierra',
+      dni: '12345678Z',
+      categoria: 'Élite',
+      cuota: 50,
+      federado: true,
+    });
+    crearSocio('<script>xss</script>', {
+      nombre: 'Ana Montaña',
+      dni: '00000000T',
+      categoria: 'Cicloturista',
+      cuota: 20,
+      federado: false,
+    });
+
+    const navegacionFalsa = {
+      replace: vi.fn(),
+      pathname: '/listado.html',
+      search: '',
+      hash: '',
+    };
+
+    inicializarPaginaListado(navegacionFalsa);
+
+    // La cabecera renderizada con DOM puro no ejecuta HTML inyectado
+    expect(document.querySelector('.main-header script')).toBeNull();
+    expect(document.querySelector('.main-header').textContent).toContain('<script>xss</script>');
+
+    // Estadísticas calculadas con reduce + Map + Intl
+    expect(document.getElementById('stat-federados').textContent).toBe('1 / 2 (50 %)');
+    expect(document.getElementById('stat-recaudacion').textContent).toContain('70,00');
+
+    // Ordenar por nombre A -> Z
+    const selectorOrden = document.getElementById('campo-orden-socios');
+    selectorOrden.value = 'nombre-asc';
+    selectorOrden.dispatchEvent(new Event('change'));
+
+    const nombresOrdenados = Array.from(document.querySelectorAll('.celda-nombre')).map(
+      (n) => n.textContent,
+    );
+    expect(nombresOrdenados).toEqual(['Ana Montaña', 'Zacarías Sierra']);
+
+    // Buscar y limpiar con la tecla Escape (evento keydown)
+    const campoBusqueda = document.getElementById('campo-busqueda');
+    escribir(campoBusqueda, 'Ana');
+    vi.advanceTimersByTime(TIEMPO_DEBOUNCE_MS + 20);
+    expect(document.querySelectorAll('.fila-socio')).toHaveLength(1);
+
+    campoBusqueda.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(campoBusqueda.value).toBe('');
+    expect(document.querySelectorAll('.fila-socio')).toHaveLength(2);
   });
 });
