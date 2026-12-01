@@ -37,8 +37,8 @@ Aplicación web de gestión integral para el **Club Ciclista Pedal & Cadencia**.
 |--------|--------|----------|
 | `index.html` | Pública | Portada con Hero deportivo alpino (Innsbruck) estilo Specialized e inicio de sesión con botón de visibilidad de contraseña (`👁️`/`🙈`). Si hay sesión, redirige a `listado.html`. |
 | `registro.html` | Pública | Formulario de alta con validación de requisitos de contraseña en tiempo real y botones de alternancia de visibilidad de contraseña. |
-| `listado.html` | Usuarios | Listado dinámico de socios generado con `<template>` y `textContent`, buscador con `debounce` insensible a mayúsculas/tildes, paginación sincronizada con `?pagina=X` y diálogo nativo `<dialog>` para confirmar bajas. |
-| `ficha.html` | Usuarios | Alta (`ficha.html`) y edición (`ficha.html?id=...`) de fichas de socios con lectura `FormData`, campo condicional (`hidden` + `disabled`) y grupo dinámico de bicicletas (0 a 3). |
+| `listado.html` | Usuarios | Listado dinámico con `<template>` y `textContent` (0 % `innerHTML`), panel de estadísticas (`reduce`/`Map`/`Intl`), buscador con `debounce` sin tildes (`/` y `Esc`), chips de filtro rápido, ordenación (`sort`), copia de seguridad JSON (`Blob`/`FileReader`), sincronización entre pestañas (`storage`), Carnet Digital en `<dialog>` imprimible (`@media print`), paginación `?pagina=X` y Organizador de Quedadas con mapa SVG y rutas por Andalucía. |
+| `ficha.html` | Usuarios | Alta (`ficha.html`) y edición (`ficha.html?id=...`) de fichas de socios con lectura `FormData`, fotografía de perfil y de cada bicicleta (`FileReader`), campo condicional (`hidden` + `disabled`) y grupo dinámico de bicicletas (0 a 3). |
 | `usuarios.html` | Administradores | Zona exclusiva para administradores con listado paginado, buscador y cambio de rol (`administrador` <-> `usuario`), bloqueando la autodegradación del administrador activo. |
 
 ## Arquitectura y módulos
@@ -59,12 +59,14 @@ flowchart TD
         Paginador[componentes/paginador.js]
         Validadores[logica/validadores.js]
         Paginacion[logica/paginacion.js]
+        Modelos[logica/modelos.js - Clases ES6 / Intl]
     end
 
     subgraph CapaDatos [Capa de Almacenamiento e Inyección]
         Sesion[datos/sesion.js]
         DatosUsuarios[datos/usuarios.js]
         DatosSocios[datos/socios.js]
+        DatosRutas[datos/rutas.js]
         Almacen[datos/almacen.js]
         Clave[clave.js - resumirClave]
     end
@@ -102,7 +104,7 @@ flowchart TD
 - **Patrones de diseño identificados:**
   1. **Inyección de Dependencias (DI):** Los módulos de datos reciben el almacén como parámetro opcional (por defecto `localStorage` o `sessionStorage`), permitiendo sustituirlos en los tests unitarios por `AlmacenFalso` sin tocar código de producción.
   2. **Observador / Event-Driven (`CustomEvent`):** El sistema de notificaciones está totalmente desacoplado mediante el evento nativo personalizado `aviso` con propagación por burbuja (`bubbles: true`).
-  3. **Separación de Lógica Pura y DOM:** Los validadores (`js/logica/validadores.js`) y la paginación (`js/logica/paginacion.js`) son funciones puras sin efectos secundarios, alcanzando el 100 % de cobertura de líneas.
+  3. **Programación Orientada a Objetos y Lógica Pura:** Clases ES6 con herencia (`Bicicleta`, `PersonaClub`, `SocioCiclista extends PersonaClub`), `Map`, `reduce`, `sort`, validadores (`js/logica/validadores.js`) y paginación (`js/logica/paginacion.js`) sin acoplamiento al DOM, superando el **99 % de cobertura de líneas** y el **100 % en funciones**.
 
 ## Cómo ejecutarlo
 
@@ -122,7 +124,8 @@ flowchart TD
 | Clave | Almacén | Qué guarda | Ejemplo |
 |-------|---------|------------|---------|
 | `club_usuarios` | `localStorage` | Array de usuarios registrados con contraseñas hasheadas | `[{"usuario":"admin","rol":"administrador","claveHash":"8c6976e5...","correo":"admin@club.es"}]` |
-| `socios_<usuario>` | `localStorage` | Array de socios ciclistas pertenecientes a ese usuario | `[{"id":"...","nombre":"Álvaro Valero","dni":"12345678Z","categoria":"Élite","cuota":45,"federado":true,"licencia":"ESP-2026-01","bicicletas":[...]}]` |
+| `socios_<usuario>` | `localStorage` | Array de socios ciclistas pertenecientes a ese usuario (incluye fotos de perfil y bicis) | `[{"id":"...","nombre":"Álvaro Valero","dni":"12345678Z","categoria":"Élite","cuota":45,"federado":true,"licencia":"ESP-2026-01","bicicletas":[...]}]` |
+| `club_rutas_quedadas` | `localStorage` | Array de quedadas y rutas ciclistas con mapa SVG, km, desnivel y participantes | `[{"id":"...","titulo":"Montes de Málaga","kilometros":62,"zonaMapa":"montes-malaga","socioFederado":true,"participantes":[...]}]` |
 | `club_sesion_activa` | `sessionStorage` | Datos del usuario conectado en la pestaña | `{"usuario":"admin","rol":"administrador","horaInicio":"2026-11-05T17:00:00.000Z"}` |
 | `club_aviso_pendiente` | `sessionStorage` | Notificación temporal para la siguiente página | `{"mensaje":"¡Bienvenido!","tipo":"success"}` |
 
@@ -141,6 +144,7 @@ flowchart TD
 - `submit` en lugar de `click` para el envío de formularios.
 - `blur` en fase de captura (`addEventListener('blur', ..., true)`) para detectar la primera salida de cualquier campo del formulario, e `input` en fase de burbuja para actualizar la validación en vivo.
 - `input` con `debounce` (`setTimeout` / `clearTimeout` de 250 ms) en los buscadores de socios y usuarios.
+- `keydown` (`/` para enfocar buscador, `Escape` para limpiar), delegación en chips de filtro rápido, `popstate` (navegación Atrás/Adelante en paginación) y `storage` (sincronización en tiempo real entre pestañas).
 - `CustomEvent('aviso')` con `bubbles: true` escuchado en `document`.
 
 ## Pruebas y cobertura
@@ -149,16 +153,18 @@ flowchart TD
 |-------|---------|------------|
 | Unitario | `tests/unitarios/usuarios.test.js` | Módulo de usuarios y cambio de roles con `AlmacenFalso`. |
 | Unitario | `tests/unitarios/sesion.test.js` | Módulo de sesión y guards con `AlmacenFalso`. |
-| Unitario | `tests/unitarios/socios.test.js` | CRUD completo de socios por usuario, duplicados de DNI, normalización de bicicletas y búsqueda sin tildes. |
+| Unitario | `tests/unitarios/socios.test.js` | CRUD completo de socios por usuario, duplicados de DNI, fotos, visión admin, bicicletas y búsqueda sin tildes. |
+| Unitario | `tests/unitarios/rutas.test.js` | Quedadas de rutas, sectores por Andalucía, límite de 1 ruta a no federados, inscripciones y permisos de borrado. |
+| Unitario | `tests/unitarios/modelos.test.js` | Clases ES6 (`Bicicleta`, `PersonaClub`, `SocioCiclista`), `Intl`, `sort()`, `reduce()`, `Map`, filtros rápidos y copia JSON. |
 | Unitario | `tests/unitarios/validadores.test.js` | Validadores de registro y ficha (DNI módulo 23, fechas, cuotas, licencias) con tablas `it.each` (60 casos). |
 | Unitario | `tests/unitarios/paginacion.test.js` | Función pura `paginar()` e inmutabilidad, junto con lectura/escritura de `?pagina=X` en `URLSearchParams`. |
-| Integración | `tests/integracion/listado.test.js` | Listado en Happy-DOM: `<template>`, buscador con `debounce` (`vi.useFakeTimers`) y borrado con `<dialog>`. |
+| Integración | `tests/integracion/listado.test.js` | Listado en Happy-DOM: `<template>`, cabecera sin XSS, estadísticas, `sort`, chips, `Escape`, `storage`, Carnet `<dialog>`, quedadas y borrado. |
 | Integración | `tests/integracion/ficha.test.js` | Ficha en Happy-DOM: campo condicional (`hidden`/`disabled`), grupo dinámico (0 a 3), alta con `FormData` y edición `?id=...`. |
 | Integración | `tests/integracion/registro.test.js` | Validación `blur`/`input`, `aria-invalid`, foco al primer error y botón ojito de contraseña. |
 | Integración | `tests/integracion/usuarios.test.js` | Protección de rol administrador, bloqueo del propio rol y cambio de permisos en `usuarios.html`. |
-| E2E (Playwright) | `e2e/sesion.spec.js` | Recorrido real en Chromium: guard sin sesión, registro de primer admin, cierre de sesión y login. |
-| E2E (Playwright) | `e2e/crud.spec.js` | Recorrido real en Chromium: alta con licencia y bicicleta, persistencia tras recargar, edición y baja en `<dialog>`. |
-| Humo (Playwright) | `e2e/humo.spec.js` | Prueba de humo de la aplicación pública: verifica respuesta HTTP 200, renderizado del acceso y navegación a inscripción. |
+| E2E (Playwright) | `e2e/sesion.spec.js` | Recorrido real en paralelo (Chromium, Firefox y WebKit): guard sin sesión, registro de primer admin, cierre de sesión y login. |
+| E2E (Playwright) | `e2e/crud.spec.js` | Recorrido real en paralelo (Chromium, Firefox y WebKit): alta con licencia y bicicleta, persistencia tras recargar, edición y baja en `<dialog>`. |
+| Humo (Playwright) | `e2e/humo.spec.js` | Prueba de humo de la aplicación pública contra Vercel: verifica respuesta HTTP 200, acceso y navegación a inscripción. |
 
 ## Integración continua
 

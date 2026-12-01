@@ -5,6 +5,9 @@ import {
   SocioCiclista,
   ordenarSocios,
   calcularEstadisticasClub,
+  aplicarFiltroRapido,
+  serializarCopiaClub,
+  analizarCopiaClub,
   formatearEuros,
   formatearFechaCorta,
 } from '../../js/logica/modelos.js';
@@ -161,5 +164,34 @@ describe('Modelos orientados a objetos, Intl, sort, reduce y Map (js/logica/mode
     expect(stats.porCategoria.get('Cicloturista')).toBe(1);
     expect(stats.totalRutas).toBe(3);
     expect(stats.totalKilometrosRutas).toBe(146.5);
+  });
+
+  it('aplica filtros rápidos y serializa/analiza copias de seguridad JSON con validación', () => {
+    const lista = [
+      {
+        nombre: 'Álvaro',
+        dni: '12345678Z',
+        federado: true,
+        bicicletas: [{ marca: 'A', modelo: '1' }],
+      },
+      { nombre: 'Elena', dni: '22222222J', federado: false, bicicletas: [] },
+    ];
+
+    expect(aplicarFiltroRapido(null, 'todos')).toEqual([]);
+    expect(aplicarFiltroRapido(lista, 'todos')).toHaveLength(2);
+    expect(aplicarFiltroRapido(lista, 'federados')).toHaveLength(1);
+    expect(aplicarFiltroRapido(lista, 'no-federados')).toHaveLength(1);
+    expect(aplicarFiltroRapido(lista, 'con-bicis')).toHaveLength(1);
+
+    const json = serializarCopiaClub(lista, [{ titulo: 'Montes de Málaga', kilometros: 62 }]);
+    const analizado = analizarCopiaClub(json);
+    expect(analizado.socios).toHaveLength(2);
+    expect(analizado.rutas).toHaveLength(1);
+
+    expect(() => analizarCopiaClub('{invalido')).toThrow(/JSON válido/i);
+    expect(() => analizarCopiaClub('null')).toThrow(/estructura válida/i);
+    expect(() => analizarCopiaClub(JSON.stringify({ socios: [], rutas: [] }))).toThrow(
+      /no contiene socios/i,
+    );
   });
 });

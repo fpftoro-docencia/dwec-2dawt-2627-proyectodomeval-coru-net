@@ -324,4 +324,44 @@ describe('Integración en Happy-DOM: Página de Listado (listado.html)', () => {
 
     window.print = printOriginal;
   });
+
+  it('filtra mediante chips rápidos por delegación y sincroniza cambios entre pestañas (evento storage)', () => {
+    iniciarSesion({ usuario: usuarioActivo, rol: 'administrador' });
+    crearSocio(usuarioActivo, {
+      nombre: 'Socio Federado',
+      dni: '12345678Z',
+      federado: true,
+      licencia: 'ESP-01',
+      bicicletas: [{ marca: 'Orbea', modelo: 'Orca' }],
+    });
+    crearSocio(usuarioActivo, {
+      nombre: 'Socio Sin Bici',
+      dni: '00000000T',
+      federado: false,
+      bicicletas: [],
+    });
+
+    const navegacionFalsa = {
+      replace: vi.fn(),
+      pathname: '/listado.html',
+      search: '',
+      hash: '',
+    };
+
+    inicializarPaginaListado(navegacionFalsa);
+    expect(document.querySelectorAll('.fila-socio')).toHaveLength(2);
+
+    const chipNoFederados = document.querySelector('[data-filtro="no-federados"]');
+    chipNoFederados.click();
+    expect(chipNoFederados.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelectorAll('.fila-socio')).toHaveLength(1);
+    expect(document.querySelector('.celda-nombre').textContent).toBe('Socio Sin Bici');
+
+    // Volver a Todos y simular que otra pestaña añadió un socio disparando el evento `storage`
+    document.querySelector('[data-filtro="todos"]').click();
+    crearSocio(usuarioActivo, { nombre: 'Socio Otra Pestaña', dni: '11111111H', federado: true });
+    window.dispatchEvent(new StorageEvent('storage', { key: `socios_${usuarioActivo}` }));
+
+    expect(document.querySelectorAll('.fila-socio')).toHaveLength(3);
+  });
 });
