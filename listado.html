@@ -567,7 +567,8 @@
             <span class="celda-bicicletas small text-secondary d-block"></span>
           </div>
           <div class="col-12 col-lg-2 text-lg-end">
-            <div class="d-inline-flex gap-2">
+            <div class="d-inline-flex flex-wrap gap-1 justify-content-lg-end">
+              <button type="button" class="btn btn-dark btn-sm fw-bold boton-carnet">Carnet</button>
               <a class="btn btn-outline-dark btn-sm fw-bold enlace-editar" href="ficha.html">
                 Editar
               </a>
@@ -602,6 +603,95 @@
           <button type="button" id="boton-confirmar-borrado" class="btn btn-danger fw-bold px-3">
             Sí, eliminar socio
           </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Diálogo nativo <dialog> para el Carnet Digital Federativo del Socio (RA4 / RA6) -->
+    <dialog
+      id="dialogo-carnet-socio"
+      class="dialogo-carnet border-0 rounded-4 shadow-lg p-0"
+      aria-labelledby="titulo-dialogo-carnet"
+    >
+      <div class="carnet-tarjeta">
+        <div class="carnet-cabecera d-flex justify-content-between align-items-center px-4 py-3">
+          <div>
+            <div class="carnet-marca">PEDAL<span class="text-danger">&amp;</span>CADENCIA</div>
+            <small
+              class="text-uppercase opacity-75"
+              style="font-size: 0.68rem; letter-spacing: 1px"
+            >
+              Carnet Oficial de Socio · Temporada 2026/2027
+            </small>
+          </div>
+          <span id="carnet-badge-categoria" class="badge bg-danger text-uppercase px-3 py-2"></span>
+        </div>
+
+        <div class="p-4 bg-white">
+          <div class="d-flex align-items-center gap-3 mb-4">
+            <div class="flex-shrink-0">
+              <img
+                id="carnet-foto"
+                class="carnet-avatar-img"
+                alt="Fotografía del carnet del socio"
+                hidden
+              />
+              <div id="carnet-iniciales" class="carnet-avatar-iniciales"></div>
+            </div>
+            <div>
+              <h2 id="titulo-dialogo-carnet" class="h4 fw-bold text-uppercase mb-1"></h2>
+              <div id="carnet-dni-edad" class="text-muted small fw-semibold"></div>
+              <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+                <span id="carnet-estado-federado" class="badge"></span>
+                <span id="carnet-codigo-licencia" class="small fw-bold text-dark"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="p-2 px-3 bg-light rounded border">
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 0.65rem">
+                  Cuota Mensual / Anual
+                </div>
+                <div id="carnet-cuota" class="fw-bold small text-dark mt-1"></div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 px-3 bg-light rounded border">
+                <div class="text-uppercase text-muted fw-bold" style="font-size: 0.65rem">
+                  Fecha de Nacimiento
+                </div>
+                <div id="carnet-fecha-nac" class="fw-bold small text-dark mt-1"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <div class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.7rem">
+              Parque de Bicicletas Registradas
+            </div>
+            <div id="carnet-lista-bicis" class="d-flex flex-column gap-2"></div>
+          </div>
+
+          <div
+            class="d-flex justify-content-between align-items-center pt-3 border-top carnet-acciones-no-print"
+          >
+            <button
+              type="button"
+              id="boton-imprimir-carnet"
+              class="btn btn-dark btn-sm fw-bold text-uppercase px-3"
+            >
+              🖨️ Imprimir Carnet
+            </button>
+            <button
+              type="button"
+              id="boton-cerrar-carnet"
+              class="btn btn-outline-secondary btn-sm fw-bold px-3"
+            >
+              Cerrar
+            </button>
+          </div>
         </div>
       </div>
     </dialog>

@@ -385,6 +385,73 @@ body {
 }
 
 /* --------------------------------------------------------------------------
+   Carnet Digital Federativo del Socio (<dialog> + @media print)
+   -------------------------------------------------------------------------- */
+.dialogo-carnet {
+  max-width: 520px;
+  width: 94%;
+  overflow: hidden;
+  background-color: var(--color-surface);
+  color: var(--color-dark);
+}
+
+.dialogo-carnet::backdrop {
+  background-color: rgba(15, 15, 17, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.carnet-cabecera {
+  background: linear-gradient(135deg, #0f0f11 0%, #1e293b 100%);
+  color: #ffffff;
+  border-bottom: 4px solid var(--color-accent);
+}
+
+.carnet-marca {
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 1px;
+  font-size: 1.1rem;
+}
+
+.carnet-avatar-img,
+.carnet-avatar-iniciales {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--color-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.carnet-avatar-img[hidden],
+.carnet-avatar-iniciales[hidden] {
+  display: none !important;
+}
+
+@media print {
+  body > *:not(#dialogo-carnet-socio) {
+    display: none !important;
+  }
+
+  #dialogo-carnet-socio {
+    position: static;
+    max-width: 100%;
+    box-shadow: none !important;
+    border: 1px solid #0f0f11 !important;
+  }
+
+  .carnet-acciones-no-print {
+    display: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
    Footer
    -------------------------------------------------------------------------- */
 .site-footer {
