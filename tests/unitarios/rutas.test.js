@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { AlmacenFalso } from '../AlmacenFalso.js';
 import {
+  ZONAS_MAPA_DISPONIBLES,
   obtenerRutasQuedadas,
   contarRutasDeSocio,
   verificarPermisoDisenarRuta,
@@ -160,5 +161,12 @@ describe('Módulo de Quedadas y Rutas Ciclistas (js/datos/rutas.js)', () => {
     // El administrador SÍ puede borrar cualquier ruta del club
     expect(eliminarRutaQuedada(creada.id, 'admin_jefe', 'administrador', almacen)).toBe(true);
     expect(eliminarRutaQuedada('no-existe', 'admin_jefe', 'administrador', almacen)).toBe(false);
+  });
+
+  it('incluye los sectores cartográficos de rutas por Andalucía', () => {
+    expect(ZONAS_MAPA_DISPONIBLES['montes-malaga'].nombre).toContain('Málaga');
+    expect(ZONAS_MAPA_DISPONIBLES['sierra-nevada-granada'].nombre).toContain('Sierra Nevada');
+    expect(ZONAS_MAPA_DISPONIBLES['serrania-ronda'].nombre).toContain('Ronda');
+    expect(ZONAS_MAPA_DISPONIBLES['cabo-gata-almeria'].nombre).toContain('Almería');
   });
 });
