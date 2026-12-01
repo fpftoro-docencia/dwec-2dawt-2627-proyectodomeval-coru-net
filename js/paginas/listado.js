@@ -1051,11 +1051,22 @@ export function inicializarPaginaListado(navegacion = window.location) {
       if (socioFederadoDemo) {
         try {
           crearRutaQuedada({
-            titulo: 'Ascensión Reina al Paso del Brenner',
+            titulo: 'Clásica Montes de Málaga · Puerto del León',
             fecha: '2026-11-29',
-            kilometros: 92,
-            desnivel: 2150,
-            zonaMapa: 'alpes-innsbruck',
+            kilometros: 62,
+            desnivel: 1340,
+            zonaMapa: 'montes-malaga',
+            socioId: socioFederadoDemo.id,
+            socioNombre: socioFederadoDemo.nombre,
+            socioFederado: true,
+            creadorUsuario: sesion.usuario,
+          });
+          crearRutaQuedada({
+            titulo: 'Etapa Reina · Pico Veleta (Sierra Nevada)',
+            fecha: '2026-12-13',
+            kilometros: 86,
+            desnivel: 2650,
+            zonaMapa: 'sierra-nevada-granada',
             socioId: socioFederadoDemo.id,
             socioNombre: socioFederadoDemo.nombre,
             socioFederado: true,
@@ -1068,11 +1079,11 @@ export function inicializarPaginaListado(navegacion = window.location) {
       if (socioNoFederadoDemo) {
         try {
           crearRutaQuedada({
-            titulo: 'Salida Cicloturista Puerto de Navacerrada',
+            titulo: 'Salida Cicloturista Cabo de Gata · Vela Blanca',
             fecha: '2026-12-06',
-            kilometros: 54,
-            desnivel: 980,
-            zonaMapa: 'guadarrama-madrid',
+            kilometros: 58,
+            desnivel: 890,
+            zonaMapa: 'cabo-gata-almeria',
             socioId: socioNoFederadoDemo.id,
             socioNombre: socioNoFederadoDemo.nombre,
             socioFederado: false,

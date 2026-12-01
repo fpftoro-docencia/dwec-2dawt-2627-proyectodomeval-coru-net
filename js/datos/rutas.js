@@ -70,6 +70,59 @@ export const ZONAS_MAPA_DISPONIBLES = {
       { x: 450, y: 70 },
     ],
   },
+  'montes-malaga': {
+    nombre: 'Málaga · Montes de Málaga (Puerto del León)',
+    kmRecomendados: 62,
+    desnivel: 1340,
+    dificultad: 'Alta',
+    puntos: [
+      { x: 35, y: 185 },
+      { x: 130, y: 150 },
+      { x: 235, y: 105 },
+      { x: 350, y: 65 },
+      { x: 475, y: 95 },
+    ],
+  },
+  'sierra-nevada-granada': {
+    nombre: 'Granada · Pico Veleta (Sierra Nevada)',
+    kmRecomendados: 86,
+    desnivel: 2650,
+    dificultad: 'Reina',
+    puntos: [
+      { x: 30, y: 195 },
+      { x: 120, y: 165 },
+      { x: 220, y: 125 },
+      { x: 330, y: 80 },
+      { x: 430, y: 45 },
+      { x: 505, y: 28 },
+    ],
+  },
+  'serrania-ronda': {
+    nombre: 'Ronda · Puerto de las Palomas (Grazalema)',
+    kmRecomendados: 78,
+    desnivel: 1720,
+    dificultad: 'Alta',
+    puntos: [
+      { x: 40, y: 175 },
+      { x: 145, y: 140 },
+      { x: 255, y: 75 },
+      { x: 365, y: 115 },
+      { x: 485, y: 60 },
+    ],
+  },
+  'cabo-gata-almeria': {
+    nombre: 'Almería · Cabo de Gata y Vela Blanca',
+    kmRecomendados: 58,
+    desnivel: 890,
+    dificultad: 'Media',
+    puntos: [
+      { x: 40, y: 170 },
+      { x: 160, y: 155 },
+      { x: 285, y: 115 },
+      { x: 395, y: 135 },
+      { x: 495, y: 95 },
+    ],
+  },
 };
 
 /**
